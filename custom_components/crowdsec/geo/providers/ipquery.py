@@ -12,8 +12,8 @@ class IpQueryGeoProvider(RemoteJsonGeoProvider):
     """ipquery.io, free tier over HTTPS, no API key.
 
     The banned IPs are still sent to a third party, but over a ciphered
-    connection. Bulk lookups take a comma-separated list of IPs; the batch
-    is kept small to keep the URL short.
+    connection. Use one lookup per request because the service currently
+    rejects bulk requests. Limit each poll to 50 IPs.
     """
 
     ID = "ipquery"
@@ -21,10 +21,11 @@ class IpQueryGeoProvider(RemoteJsonGeoProvider):
     PRIORITY = 20
 
     BASE_URL = "https://api.ipquery.io/"
-    BATCH_SIZE = 50
+    BATCH_SIZE = 1
+    MAX_BATCHES_PER_CALL = 50
 
     def _request(self, ips: List[str]) -> Tuple[str, str, Any]:
-        return "GET", f"{self.BASE_URL}{','.join(ips)}?format=json", None
+        return "GET", f"{self.BASE_URL}{ips[0]}?format=json", None
 
     def _parse_entry(self, entry: Dict[str, Any]) -> GeoData:
         location = entry.get("location") or {}

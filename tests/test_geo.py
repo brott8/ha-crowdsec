@@ -235,21 +235,66 @@ def test_ipquery_unlocatable_entry_is_empty():
 
 def test_ipquery_uses_https():
     method, url, body = IpQueryGeoProvider._request(
-        IpQueryGeoProvider.__new__(IpQueryGeoProvider), ["1.2.3.4", "5.6.7.0"]
+        IpQueryGeoProvider.__new__(IpQueryGeoProvider), ["1.2.3.4"]
     )
     assert method == "GET"
     assert url.startswith("https://")
-    assert "1.2.3.4,5.6.7.0" in url
+    assert url == f"{IpQueryGeoProvider.BASE_URL}1.2.3.4?format=json"
     assert body is None
 
 
 async def test_ipquery_lookup(hass, aioclient_mock):
     aioclient_mock.get(
-        f"{IpQueryGeoProvider.BASE_URL}1.2.3.4,5.6.7.0?format=json", json=IPQUERY_RESPONSE
+        f"{IpQueryGeoProvider.BASE_URL}1.2.3.4?format=json", json=IPQUERY_RESPONSE[0]
+    )
+    aioclient_mock.get(
+        f"{IpQueryGeoProvider.BASE_URL}5.6.7.0?format=json", json=IPQUERY_RESPONSE[1]
     )
     results = await IpQueryGeoProvider(hass).async_lookup_ips(["1.2.3.4", "5.6.7.0"])
     assert results["1.2.3.4"]["country"] == "FR"
     assert results["5.6.7.0"]["as_number"] == 6805
+    assert aioclient_mock.call_count == 2
+
+
+async def test_ipquery_caps_lookups_per_update(hass, aioclient_mock):
+    ips = [f"203.0.113.{octet}" for octet in range(1, 52)]
+    for ip in ips[:50]:
+        aioclient_mock.get(
+            f"{IpQueryGeoProvider.BASE_URL}{ip}?format=json",
+            json={**IPQUERY_RESPONSE[0], "ip": ip},
+        )
+
+    results = await IpQueryGeoProvider(hass).async_lookup_ips(ips)
+
+    assert len(results) == 50
+    assert ips[-1] not in results
+    assert aioclient_mock.call_count == 50
+
+
+async def test_ipquery_preserves_results_when_a_later_lookup_fails(hass, aioclient_mock):
+    aioclient_mock.get(
+        f"{IpQueryGeoProvider.BASE_URL}1.2.3.4?format=json", json=IPQUERY_RESPONSE[0]
+    )
+    aioclient_mock.get(f"{IpQueryGeoProvider.BASE_URL}5.6.7.0?format=json", status=503)
+
+    results = await IpQueryGeoProvider(hass).async_lookup_ips(["1.2.3.4", "5.6.7.0"])
+
+    assert results == {"1.2.3.4": IpQueryGeoProvider._parse_entry(None, IPQUERY_RESPONSE[0])}
+    assert aioclient_mock.call_count == 2
+
+
+async def test_ipquery_honors_retry_after(hass, aioclient_mock):
+    aioclient_mock.get(
+        f"{IpQueryGeoProvider.BASE_URL}1.2.3.4?format=json",
+        status=429,
+        headers={"Retry-After": "120"},
+    )
+    provider = IpQueryGeoProvider(hass)
+    started = monotonic()
+
+    assert await provider.async_lookup_ips(["1.2.3.4"]) is None
+    assert provider._retry_after >= started + 119
+    assert await provider.async_lookup_ips(["5.6.7.0"]) is None
     assert aioclient_mock.call_count == 1
 
 
