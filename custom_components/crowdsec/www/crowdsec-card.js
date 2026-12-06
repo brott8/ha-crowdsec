@@ -28,6 +28,9 @@ const STRINGS = {
       `${b} ban${b > 1 ? "s" : ""} actif${b > 1 ? "s" : ""} · ${i} IP` + (p === null ? "" : ` · ${p} pays`),
     manual: "manuel",
     remaining: "restant",
+    sort: "Trier par durée restante",
+    longest: "Durée la plus longue",
+    shortest: "Durée la plus courte",
     top: "Top pays",
     empty: "Aucun ban actif",
     missing: (e) => `Entité introuvable : ${e}`,
@@ -42,6 +45,9 @@ const STRINGS = {
       (p === null ? "" : ` · ${p} countr${p > 1 ? "ies" : "y"}`),
     manual: "manual",
     remaining: "left",
+    sort: "Sort by remaining duration",
+    longest: "Longest remaining",
+    shortest: "Shortest remaining",
     top: "Top countries",
     empty: "No active ban",
     missing: (e) => `Entity not found: ${e}`,
@@ -111,6 +117,7 @@ class CrowdsecCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._filter = null;
+    this._sort = "longest";
     this._wide = false;
   }
 
@@ -237,6 +244,11 @@ class CrowdsecCard extends HTMLElement {
         .titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .title { font-size: 15px; font-weight: 500; color: var(--primary-text-color); }
         .subtitle { font-size: 12px; color: var(--secondary-text-color); }
+        .sort { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+          font-size: 12px; color: var(--secondary-text-color); }
+        .sort select { max-width: 100%; padding: 4px 8px; border: 1px solid var(--divider-color);
+          border-radius: 6px; background: var(--card-background-color); color: var(--primary-text-color);
+          font: inherit; }
         .rows { display: flex; flex-direction: column; max-height: 336px; overflow-y: auto; }
         .row { display: flex; align-items: center; gap: 12px; padding: 9px 2px; }
         .row + .row { border-top: 1px solid var(--divider-color); }
@@ -311,7 +323,7 @@ class CrowdsecCard extends HTMLElement {
 
     const shown = this._filter ? decisions.filter((d) => d.country === this._filter) : decisions;
     // One row per IP: scenarios aggregated, longest remaining time kept.
-    // Input is sorted by remaining desc, so groups inherit that order.
+    // Input is sorted by remaining desc so the longest decision supplies the row metadata.
     const groups = [];
     const byIp = new Map();
     for (const d of shown) {
@@ -330,6 +342,17 @@ class CrowdsecCard extends HTMLElement {
       if (d.origin === "cscli") g.manual = true;
       if (d._remaining !== null && (g.remaining === null || d._remaining > g.remaining)) g.remaining = d._remaining;
     }
+    groups.sort((a, b) => {
+      if (a.remaining === null) return b.remaining === null ? 0 : 1;
+      if (b.remaining === null) return -1;
+      return this._sort === "shortest" ? a.remaining - b.remaining : b.remaining - a.remaining;
+    });
+    const sort = groups.length ? `<label class="sort">${esc(t.sort)}
+      <select class="sort-select">
+        <option value="longest" ${this._sort === "longest" ? "selected" : ""}>${esc(t.longest)}</option>
+        <option value="shortest" ${this._sort === "shortest" ? "selected" : ""}>${esc(t.shortest)}</option>
+      </select>
+    </label>` : "";
     const rows = groups.length
       ? `<div class="rows">${groups
           .map((g) => {
@@ -401,7 +424,7 @@ class CrowdsecCard extends HTMLElement {
     let body;
     if (wide) {
       body = `<div class="cols">
-          <div class="col-list">${header}${rows}</div>
+          <div class="col-list">${header}${sort}${rows}</div>
           <div class="vsep"></div>
           <div class="col-map">${mapCol}</div>
         </div>`;
@@ -409,10 +432,10 @@ class CrowdsecCard extends HTMLElement {
       body = `${header}${mapCol}`;
     } else if (viewCfg === "list") {
       const notice = geoOff && wantedView !== "list" ? `<div class="notice">${esc(t.geoOff)}</div>` : "";
-      body = `${header}${notice}${rows}`;
+      body = `${header}${notice}${sort}${rows}`;
     } else {
       // auto on a narrow column: map stacked above the list.
-      body = `${header}${mapSvg}${legend}${rows}`;
+      body = `${header}${mapSvg}${legend}${sort}${rows}`;
     }
 
     this.shadowRoot.innerHTML = `${style}<ha-card>${body}</ha-card>`;
@@ -421,6 +444,12 @@ class CrowdsecCard extends HTMLElement {
 
   _wire() {
     const root = this.shadowRoot;
+    const sort = root.querySelector(".sort-select");
+    if (sort) sort.addEventListener("change", () => {
+      this._sort = sort.value;
+      this._invalidate();
+      Promise.resolve().then(() => root.querySelector(".sort-select")?.focus());
+    });
     const wrap = root.querySelector(".map-wrap");
     if (!wrap) return;
     const svg = wrap.querySelector("svg");

@@ -90,6 +90,8 @@ type: custom:crowdsec-card
 
 The card shows the active bans as a list grouped by IP (flag, country, the aggregated scenarios, a ×N badge when an IP carries several bans, and the longest time remaining) and as a world map colored by the number of bans per country, with a hover tooltip and click-to-filter. It follows the active Home Assistant theme (light and dark) automatically.
 
+Use the list's sort selector to show the longest or shortest remaining bans first. For an IP with multiple decisions, sorting uses its longest remaining duration; decisions with an unknown duration appear last. The selection lasts while the card is displayed, and works together with the map's country filter. Remaining times update with the sensor, rather than counting down continuously.
+
 The country, flag and world map come from the [geolocation](#features), which is disabled by default. Without a provider the card shows the list only, with a short note saying where to enable one (no note with `view: list`).
 
 All options (also available in the visual card editor):
