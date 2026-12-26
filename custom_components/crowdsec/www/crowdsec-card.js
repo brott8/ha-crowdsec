@@ -56,7 +56,66 @@ const STRINGS = {
     legend20: "20+",
     geoOff: "Geolocation is disabled: the world map needs a provider, picked from the CrowdSec integration's Configure dialog.",
   },
+  de: {
+    subtitle: (b, i, p) =>
+      `${b} aktive Sperre${b === 1 ? "" : "n"} · ${i} IP${i === 1 ? "" : "s"}` +
+      (p === null ? "" : ` · ${p} ${p === 1 ? "Land" : "Länder"}`),
+    manual: "manuell",
+    remaining: "verbleibend",
+    sort: "Nach verbleibender Dauer sortieren",
+    longest: "Längste Restdauer",
+    shortest: "Kürzeste Restdauer",
+    top: "Häufigste Länder",
+    empty: "Keine aktive Sperre",
+    missing: (e) => `Entität nicht gefunden: ${e}`,
+    bans: (n) => `${n} Sperre${n === 1 ? "" : "n"}`,
+    filterHint: "Klicke auf ein Land, um die Liste zu filtern",
+    legend20: "ab 20",
+    geoOff: "Standortbestimmung ist deaktiviert: Die Weltkarte braucht einen Anbieter. Wähle ihn in der CrowdSec-Integration unter „Konfigurieren“ aus.",
+  },
 };
+
+const EDITOR_STRINGS = {
+  fr: {
+    entity: "Entité (auto-détectée si vide)",
+    title: "Titre",
+    view: "Vue",
+    palette: "Palette du dégradé",
+    auto: "Automatique (liste + carte en large)",
+    list: "Liste seule",
+    map: "Carte seule",
+    menace: "Menace (rouge-orangé)",
+    ocean: "Océan (bleu)",
+    amethyste: "Améthyste (violet)",
+  },
+  en: {
+    entity: "Entity (auto-detected if empty)",
+    title: "Title",
+    view: "View",
+    palette: "Gradient palette",
+    auto: "Automatic (list + map when wide)",
+    list: "List only",
+    map: "Map only",
+    menace: "Threat (red-orange)",
+    ocean: "Ocean (blue)",
+    amethyste: "Amethyst (purple)",
+  },
+  de: {
+    entity: "Entität (wird automatisch erkannt, wenn leer)",
+    title: "Titel",
+    view: "Ansicht",
+    palette: "Farbverlauf",
+    auto: "Automatisch (Liste + Karte bei genug Breite)",
+    list: "Nur Liste",
+    map: "Nur Karte",
+    menace: "Bedrohung (Rot-Orange)",
+    ocean: "Ozean (Blau)",
+    amethyste: "Amethyst (Violett)",
+  },
+};
+
+/* The language's strings, English when it has none. */
+const forLanguage = (table, lang) => table[(lang || "en").slice(0, 2)] || table.en;
 
 const BIN_LABELS = ["0", "1", "2–4", "5–9", "10–19"];
 
@@ -171,7 +230,7 @@ class CrowdsecCard extends HTMLElement {
   }
 
   _t() {
-    return STRINGS[(this._lang || "en").startsWith("fr") ? "fr" : "en"];
+    return forLanguage(STRINGS, this._lang);
   }
 
   _countryName(cc) {
@@ -498,7 +557,7 @@ class CrowdsecCardEditor extends HTMLElement {
     if (this._form) this._form.hass = hass;
   }
 
-  _schema(fr) {
+  _schema(t) {
     return [
       { name: "entity", selector: { entity: { domain: "sensor" } } },
       { name: "title", selector: { text: {} } },
@@ -508,9 +567,9 @@ class CrowdsecCardEditor extends HTMLElement {
           select: {
             mode: "dropdown",
             options: [
-              { value: "auto", label: fr ? "Automatique (liste + carte en large)" : "Automatic (list + map when wide)" },
-              { value: "list", label: fr ? "Liste seule" : "List only" },
-              { value: "map", label: fr ? "Carte seule" : "Map only" },
+              { value: "auto", label: t.auto },
+              { value: "list", label: t.list },
+              { value: "map", label: t.map },
             ],
           },
         },
@@ -521,9 +580,9 @@ class CrowdsecCardEditor extends HTMLElement {
           select: {
             mode: "dropdown",
             options: [
-              { value: "menace", label: fr ? "Menace (rouge-orangé)" : "Threat (red-orange)" },
-              { value: "ocean", label: fr ? "Océan (bleu)" : "Ocean (blue)" },
-              { value: "amethyste", label: fr ? "Améthyste (violet)" : "Amethyst (purple)" },
+              { value: "menace", label: t.menace },
+              { value: "ocean", label: t.ocean },
+              { value: "amethyste", label: t.amethyste },
             ],
           },
         },
@@ -533,23 +592,17 @@ class CrowdsecCardEditor extends HTMLElement {
 
   _render() {
     if (!this._config) return;
-    const fr = (this._hass?.language || "en").startsWith("fr");
+    const t = forLanguage(EDITOR_STRINGS, this._hass?.language);
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) =>
-        ({
-          entity: fr ? "Entité (auto-détectée si vide)" : "Entity (auto-detected if empty)",
-          title: fr ? "Titre" : "Title",
-          view: fr ? "Vue" : "View",
-          palette: fr ? "Palette du dégradé" : "Gradient palette",
-        }[s.name] || s.name);
+      this._form.computeLabel = (s) => t[s.name] || s.name;
       this._form.addEventListener("value-changed", (ev) => {
         fireEvent(this, "config-changed", { config: { ...ev.detail.value } });
       });
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    this._form.schema = this._schema(fr);
+    this._form.schema = this._schema(t);
     this._form.data = this._config;
   }
 }

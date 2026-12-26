@@ -1,0 +1,58 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "CrowdSec-LAPI einrichten",
+        "description": "Gib die Verbindungsdaten deiner lokalen CrowdSec-API ein.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "api_key": "API-Schlüssel",
+          "scheme": "Schema (http oder https)",
+          "scan_interval": "Abfrageintervall (Sekunden)",
+          "geo_provider": "Standortbestimmung gesperrter IP-Adressen"
+        },
+        "data_description": {
+          "geo_provider": "Standardmäßig deaktiviert: Keine gesperrte IP-Adresse verlässt Home Assistant. Der lokale Anbieter liest crowdsec/GeoLite2-City.mmdb (und, falls vorhanden, GeoLite2-ASN.mmdb) offline aus dem Konfigurationsverzeichnis. Ein externer Anbieter sendet die gesperrten IP-Adressen an den jeweiligen Drittdienst."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zur CrowdSec-LAPI fehlgeschlagen. Prüfe Host, Port und API-Schlüssel.",
+      "unknown": "Ein unbekannter Fehler ist aufgetreten."
+    },
+    "abort": {
+      "already_configured": "Diese CrowdSec-Instanz ist bereits konfiguriert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen der CrowdSec-LAPI",
+        "data": {
+          "scan_interval": "Aktualisierungsintervall (Sekunden)",
+          "geo_provider": "Standortbestimmung gesperrter IP-Adressen"
+        },
+        "data_description": {
+          "geo_provider": "Standardmäßig deaktiviert: Keine gesperrte IP-Adresse verlässt Home Assistant. Der lokale Anbieter liest crowdsec/GeoLite2-City.mmdb (und, falls vorhanden, GeoLite2-ASN.mmdb) offline aus dem Konfigurationsverzeichnis. Ein externer Anbieter sendet die gesperrten IP-Adressen an den jeweiligen Drittdienst."
+        }
+      }
+    }
+  },
+  "selector": {
+    "geo_provider": {
+      "options": {
+        "none": "Deaktiviert",
+        "geolite2_file": "GeoLite2-Datei (lokal, offline, kostenlos)",
+        "ipquery": "ipquery.io (extern, HTTPS, kostenlos)",
+        "ip_api": "ip-api.com (extern, HTTP, kostenlos)"
+      }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "new_decision": "Eine neue Entscheidung wurde erkannt",
+      "decision_removed": "Eine Entscheidung ist abgelaufen"
+    }
+  }
+}
